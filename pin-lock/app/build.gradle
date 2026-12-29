@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.gathin.tvpinlock'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.saidfathi.sakina.lock'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        resourceConfigurations += ['ar', 'en']
+    }
+    signingConfigs {
+        if (System.getenv('SAKINA_KEYSTORE')) {
+            distribution {
+                storeFile file(System.getenv('SAKINA_KEYSTORE'))
+                storePassword System.getenv('SAKINA_PASSWORD')
+                keyAlias 'sakina'
+                keyPassword System.getenv('SAKINA_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            signingConfig System.getenv('SAKINA_KEYSTORE') ? signingConfigs.distribution : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2' }

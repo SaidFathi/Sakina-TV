@@ -1,0 +1,16 @@
+{
+  "columns": 5,
+  "fill_dock": true,
+  "wallpaper": true,
+  "wallpaper_rotation_minutes": 60,
+  "wallpaper_order": "sequential",
+  "wallpaper_dim": 0,
+  "background_color": "#031216",
+  "ambient_glow": false,
+  "dock_glass": true,
+  "dock_opacity": 50,
+  "home_widgets": true,
+  "showcase_home": true,
+  "islamic_screensaver": true,
+  "home_idle_clock_minutes": 10
+}
