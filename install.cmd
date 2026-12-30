@@ -12,7 +12,7 @@ if errorlevel 1 (
 )
 if "%SAKINA_TARGET::=%"=="%SAKINA_TARGET%" set "SAKINA_TARGET=%SAKINA_TARGET%:5555"
 :verify
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; function HashFile($n){$h=[Security.Cryptography.SHA256]::Create(); $f=[IO.File]::OpenRead([IO.Path]::Combine($env:SAKINA_DIR,$n)); try { [BitConverter]::ToString($h.ComputeHash($f)).Replace('-','') } finally { $f.Dispose(); $h.Dispose() }}; if((HashFile 'sakina-launcher.apk') -ne '9a23b95012c30446cb73b5a1503cd101520632138b76e7d31d2b553e1974cf9b'){exit 1}; if($env:SAKINA_LOCK -eq 'lock' -and (HashFile 'sakina-pin-lock.apk') -ne '105412a63405fbaea12bcd43d9466e1e7841edafb226521930ef95df2bc0feb0'){exit 1}"
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; function HashFile($n){$h=[Security.Cryptography.SHA256]::Create(); $f=[IO.File]::OpenRead([IO.Path]::Combine($env:SAKINA_DIR,$n)); try { [BitConverter]::ToString($h.ComputeHash($f)).Replace('-','') } finally { $f.Dispose(); $h.Dispose() }}; if((HashFile 'sakina-launcher.apk') -ne '2453eb9f5bacc43021c02ab50c12c78ca9a4c1f4fd77a2d1fbc2c6faf60aa58c'){exit 1}; if($env:SAKINA_LOCK -eq 'lock' -and (HashFile 'sakina-pin-lock.apk') -ne '105412a63405fbaea12bcd43d9466e1e7841edafb226521930ef95df2bc0feb0'){exit 1}"
 if errorlevel 1 (
  echo Verification failed. Extract the complete official release ZIP.
  exit /b 1

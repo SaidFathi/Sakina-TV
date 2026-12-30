@@ -674,7 +674,7 @@ final class EntertainmentFeed {
                 }
                 if(pictures && online){
                     Art result=cinema?cinemaArt(app,item,data,imageReady)
-                            :new Art(loadCandidate(app,resolve(item),false,false),false,"");
+                            :new Art(loadCandidate(app,resolve(item),CinemaDesk.personal(item),false),false,"");
                     if(result!=null&&!Thread.currentThread().isInterrupted())MAIN.post(()->imageReady.accept(result));
                 }
             }catch(Exception|LinkageError|OutOfMemoryError e){

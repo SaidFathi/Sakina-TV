@@ -65,7 +65,8 @@ final class HomeWidgets {
     private String shown="";
     private static final java.util.concurrent.ExecutorService LOGOS=java.util.concurrent.Executors.newSingleThreadExecutor();
     private final android.util.LruCache<String,android.graphics.Bitmap> badges=new android.util.LruCache<>(12);
-    void onPause(){stop();}
+    private android.app.Dialog liveScreen;
+    void onPause(){if(liveScreen!=null)liveScreen.dismiss();stop();}
     private void stop(){
         if(player!=null){player.release();player=null;}
         reader=-1;updateQuotes();
@@ -109,23 +110,59 @@ final class HomeWidgets {
             },8500);
         }catch(Exception e){radioError();}
     }
-    private void play(String address){
+    void playCinema(String id){
+        updateChannel();
+        JSONObject c=Cinamana.get(id);
+        if(c==null){Cinamana.directory(activity,0);return;}
+        stop();
+        if(c.optBoolean("relay")){
+            Cinamana.recent(activity,id);Cinamana.browse(activity,Cinamana.url(id));return;
+        }
+        play(c.optString("url"),id);
+    }
+    private void play(String address){play(address,"");}
+    private void play(String address,String id){
+        if(liveScreen!=null)liveScreen.dismiss();
         android.app.Dialog screen=new android.app.Dialog(activity,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         android.widget.VideoView video=new android.widget.VideoView(activity);
         FrameLayout frame=new FrameLayout(activity);frame.setBackgroundColor(Color.BLACK);
         frame.addView(video,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         screen.setContentView(frame);
-        screen.setOnDismissListener(d->video.stopPlayback());
-        video.setOnErrorListener((mp,w,x)->{screen.dismiss();Toast.makeText(activity,"تعذر تشغيل البث الآن",1).show();return true;});
+        liveScreen=screen;
+        screen.setOnDismissListener(d->{video.stopPlayback();if(liveScreen==screen)liveScreen=null;});
+        Runnable fallback=()->{
+            if(!screen.isShowing())return;
+            screen.dismiss();
+            if(id.isEmpty())Toast.makeText(activity,"تعذر تشغيل البث الآن",1).show();
+            else new AlertDialog.Builder(activity).setTitle("تعذّر البث المباشر")
+                .setPositiveButton("جرّب سينمانا",(d,n)->Cinamana.browse(activity,Cinamana.url(id)))
+                .setNegativeButton("رجوع",null).show();
+        };
+        video.setOnErrorListener((mp,w,x)->{fallback.run();return true;});
+        video.setOnInfoListener((mp,what,extra)->{
+            if(what==android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && !id.isEmpty() && screen.isShowing())Cinamana.recent(activity,id);
+            return false;
+        });
+        video.postDelayed(()->{if(screen.isShowing()&&!video.isPlaying())fallback.run();},25000);
+        screen.setOnKeyListener((d,k,e)->{
+            if(e.getAction()!=android.view.KeyEvent.ACTION_DOWN||id.isEmpty())return false;
+            if(k==android.view.KeyEvent.KEYCODE_DPAD_CENTER || k==android.view.KeyEvent.KEYCODE_ENTER){
+                screen.dismiss();Cinamana.directory(activity,0);return true;
+            }
+            if(k==android.view.KeyEvent.KEYCODE_CHANNEL_UP||k==android.view.KeyEvent.KEYCODE_CHANNEL_DOWN){
+                screen.dismiss();Cinamana.change(activity,id,k==android.view.KeyEvent.KEYCODE_CHANNEL_UP?1:-1);return true;
+            }
+            return false;
+        });
         stop();screen.show();video.setVideoURI(Uri.parse(address));video.start();
     }
 
 
     static boolean isEnabled(Context context) {
         File root = context.getExternalFilesDir(null);
-        if (root == null) return true;
+        if (root == null) return false;
         File file = new File(root, "config.json");
-        if (!file.isFile()) return true;
+        if (!file.isFile()) return false;
         try {
             return new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8))
                     .optBoolean("home_widgets", false);
@@ -258,6 +295,8 @@ final class HomeWidgets {
     }
 
     void onMinute() {
+        updateChannel();
+        Cinamana.refresh(activity,this::updateChannel);
         updateQuotes();
         updatePrayer();
         SportsSchedule.refresh(activity, this::updateSports);
@@ -291,6 +330,8 @@ final class HomeWidgets {
     }
 
     private JSONObject selectedChannel() {
+        JSONObject c=Cinamana.get(choices.getString("cina",""));
+        if(c!=null||CinemaDesk.kids())return c;
         JSONArray list = channels();
         int index = Math.max(0, Math.min(choices.getInt("selected", 0), list.length() - 1));
         return list.optJSONObject(index);
@@ -298,13 +339,18 @@ final class HomeWidgets {
 
     void updateChannel() {
         JSONObject item = selectedChannel();
-        channel.body.setText(item != null ? item.optString("name", "العربي أخبار") : "العربي أخبار");
-        channel.foot.setText("اضغط للمشاهدة · مطوّل للإدارة");
+        channel.body.setText(item != null ? item.optString("name", "العربي أخبار") : CinemaDesk.kids()?"قنوات الأطفال":"العربي أخبار");
+        String now=item==null?"":Cinamana.now(choices.getString("cina",""),false);
+        channel.foot.setText(now.isEmpty()?"اضغط للمشاهدة · مطوّل للإدارة":now);
     }
 
     private void openChannel() {
+        String id=choices.getString("cina","");
+        if(!id.isEmpty()){playCinema(id);return;}
+        if(CinemaDesk.kids()){Cinamana.directory(activity,0);return;}
         JSONObject item = selectedChannel();
         String url = item != null ? item.optString("url", DEFAULT_URL) : DEFAULT_URL;
+        if(Uri.parse(url).isAbsolute()&&CinaNames.page(url)!=null){Cinamana.browse(activity,url);return;}
         if(url.equals("https://www.youtube.com/c/AlarabyTv_News/live"))url=DEFAULT_URL;
         if(Uri.parse(url).getPath()!=null&&Uri.parse(url).getPath().endsWith(".m3u8")){play(url);return;}
         Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
@@ -323,18 +369,20 @@ final class HomeWidgets {
         List<String> names = new ArrayList<>();
         for (int i = 0; i < list.length(); i++) names.add(list.optJSONObject(i).optString("name", "قناة"));
         names.add("＋ إضافة قناة");
+        if(Cinamana.enabled())names.add("دليل سينمانا والمفضلة");
         if (list.length() > 1) names.add("حذف القناة المختارة");
         new AlertDialog.Builder(activity).setTitle("قنواتك المباشرة")
                 .setItems(names.toArray(new String[0]), (dialog, which) -> {
                     if (which < list.length()) {
-                        choices.edit().putInt("selected", which).apply();
+                        choices.edit().remove("cina").putInt("selected", which).apply();
                         updateChannel();
                     } else if (which == list.length()) addChannel();
+                    else if(Cinamana.enabled()&&which==list.length()+1)Cinamana.menu(activity);
                     else {
                         JSONArray next = new JSONArray();
                         int selected = choices.getInt("selected", 0);
                         for (int i = 0; i < list.length(); i++) if (i != selected) next.put(list.optJSONObject(i));
-                        choices.edit().putString("channels", next.toString()).putInt("selected", 0).apply();
+                        choices.edit().remove("cina").putString("channels", next.toString()).putInt("selected", 0).apply();
                         updateChannel();
                     }
                 }).setNegativeButton("إغلاق", null).show();
@@ -369,7 +417,7 @@ final class HomeWidgets {
                         item.put("name", label);
                         item.put("url", address);
                         list.put(item);
-                        choices.edit().putString("channels", list.toString()).putInt("selected", list.length() - 1).apply();
+                        choices.edit().remove("cina").putString("channels", list.toString()).putInt("selected", list.length() - 1).apply();
                         updateChannel();
                     } catch (Exception e) { Log.w("TvHomeWidgets", "Could not save channel", e); }
                 }).show();
@@ -427,7 +475,7 @@ final class HomeWidgets {
         });
     }
 
-    private void showGames() {
+    void showGames() {
         List<SportsSchedule.Game> current = new ArrayList<>(SportsSchedule.underway(activity));
         current.addAll(SportsSchedule.upcoming(activity));
         current.addAll(SportsSchedule.recent(activity));

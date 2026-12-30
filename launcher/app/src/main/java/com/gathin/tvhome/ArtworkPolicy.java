@@ -25,6 +25,7 @@ final class ArtworkPolicy {
                     ||(host.equals("images.plex.tv") && uri.getPath().equals("/photo") && uri.getQuery()!=null
                         && uri.getQuery().matches("size=large-[0-9]+&url=https://metadata-static\\.plex\\.tv/[^&]+"))
                     ||(host.equals("m.media-amazon.com")&&uri.getPath().startsWith("/images/M/"))
+                    ||(host.equals("i.ytimg.com")&&uri.getPath().matches("/vi/[a-zA-Z0-9_-]{11}/mqdefault[.]jpg"))
                     ||host.equals("dnm.nflximg.net")||host.equals("d3mfc5qyv0pefp.cloudfront.net")
                     ||(host.equals("shahid.mbc.net")&&uri.getPath().startsWith("/mediaObject/"))
                     ||(host.matches("is[0-9]+-ssl\\.mzstatic\\.com")&&uri.getPath().startsWith("/image/"));
