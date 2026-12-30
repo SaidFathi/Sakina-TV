@@ -134,6 +134,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private RecyclerView grid;
     private FrameLayout root;
     private HomeWidgets homeWidgets;
+    void cinemaGames(){if(homeWidgets!=null)homeWidgets.showGames();}
+    void playFromPhone(String id){
+        if(showcaseHome!=null)showcaseHome.closePhone();
+        Cinamana.select(this,id);
+    }
+    void playCinema(String id){if(homeWidgets!=null)homeWidgets.playCinema(id);else Cinamana.browse(this,Cinamana.url(id));}
+    void openDesk(){if(showcaseHome!=null)showcaseHome.openDesk();}
     void refreshChannel(){if(homeWidgets!=null){homeWidgets.updateChannel();homeWidgets.reloadSports();}}
     private ShowcaseHome showcaseHome;
     private boolean libraryFromShowcase;
@@ -382,10 +389,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Cinamana.configure(this);
+        CinemaDesk.restore(this);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
-        FirstRun.apply(this);
         Config cfg = Config.load(this);
         appLibrarySelection = cfg.appLibrarySelection;
         // restore_key_services: after a force stop, put back the remote's accessibility helpers that Android took

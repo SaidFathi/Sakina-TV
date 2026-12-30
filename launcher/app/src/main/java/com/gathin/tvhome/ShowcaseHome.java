@@ -50,7 +50,7 @@ final class ShowcaseHome {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final LinearLayout apps;
-    private final TextView title, meta, summary, openButton, save, dots, remind;
+    private final TextView title, meta, summary, openButton, save, dots, remind, cinema, google;
     final TextView inputs;
     private final FeaturedLandscape landscape;
     private final LinearLayout buttons;
@@ -67,12 +67,13 @@ final class ShowcaseHome {
     private final TextView[] categories=new TextView[6];
     private final List<EntertainmentFeed.Item> saved=new ArrayList<>();
     private AlertDialog phoneDialog;
-    private final String[] names={"الرئيسية","الأفلام","المسلسلات","الأطفال","قائمتي","الدليل"};
+    private final String[] names={"الرئيسية","الأفلام","المسلسلات","الأسرة","قائمتي","الدليل"};
     static boolean hidden(String pkg){return false;}
     private View allApps;
     private final List<EntertainmentFeed.Item> featured = new ArrayList<>();
     private EntertainmentFeed.Item selected;
     private int selectedIndex = -1;
+    private int bannerNumber;
 
     private View firstApp;
     private boolean visible;
@@ -80,9 +81,9 @@ final class ShowcaseHome {
 
     static boolean isEnabled(Activity activity) {
         File dir = activity.getExternalFilesDir(null);
-        if (dir == null) return true;
+        if (dir == null) return false;
         File file = new File(dir, "config.json");
-        if (!file.isFile()) return true;
+        if (!file.isFile()) return false;
         try {
             return new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8))
                     .optBoolean("showcase_home", false);
@@ -110,7 +111,18 @@ final class ShowcaseHome {
         tabs=new LinearLayout(activity);
         tabs.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         tabs.setGravity(Gravity.CENTER);
-        header.addView(tabs,at(322,0,464,46));
+        TextView recent=label("الأخيرة",12,GOLD,true);
+        recent.setGravity(Gravity.CENTER);
+        recent.setFocusable(true);
+        recent.setSingleLine(true);
+        recent.setContentDescription("التطبيقات الأخيرة");
+        recent.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_recent_apps,0,0,0);
+        recent.setCompoundDrawablePadding(dp(3));
+        recent.setPadding(dp(6),0,dp(5),0);
+        focusBorder(recent);
+        recent.setOnClickListener(v->RecentApps.show(activity));
+        header.addView(recent,at(322,5,73,36));
+        header.addView(tabs,at(397,0,389,46));
         for(int n=5;n>=0;n--){
             int tab=n;
             TextView v=label(names[n],13,Color.WHITE,true);
@@ -120,11 +132,6 @@ final class ShowcaseHome {
             v.setOnFocusChangeListener((view,f)->paintTabs());
             categories[n]=v;
             tabs.addView(v,new LinearLayout.LayoutParams(0,dp(38),1));
-            if(tab==3){
-                android.graphics.drawable.Drawable lock=activity.getDrawable(R.drawable.ic_lock).mutate();
-                lock.setTint(GOLD);lock.setBounds(0,0,dp(14),dp(14));
-                v.setCompoundDrawables(lock,null,null,null);v.setPadding(dp(10),0,dp(7),0);
-            }
         }
         android.widget.TextClock clock=new android.widget.TextClock(activity);
         clock.setFormat12Hour("h:mm a");clock.setFormat24Hour("h:mm a");clock.setTimeZone("Asia/Qatar");
@@ -166,9 +173,18 @@ final class ShowcaseHome {
         buttons=new LinearLayout(activity);
         buttons.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         buttons.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        hero.addView(buttons,at(407,166,527,49));
+        hero.addView(buttons,at(315,166,619,49));
         save=action("لاحقًا  ＋",false);
         save.setOnClickListener(v->toggleSaved());
+        cinema=action("سينمانا",false);
+        cinema.setOnClickListener(v->{
+            if(selected==null)return;
+            String id=Cinamana.direct(selected),vid=Cinamana.match(selected);
+            if(!id.isEmpty())Cinamana.select(activity,id);
+            else if(!vid.isEmpty())Cinamana.browse(activity,"?tv=1&watch="+vid);
+            else Cinamana.browse(activity,"?tv=1&q="+Uri.encode(selected.title));
+        });
+        buttons.addView(cinema,actionPosition());
         buttons.addView(save,actionPosition());
         remind=action("ذكّرني",false);
         remind.setPadding(dp(10),dp(8),dp(10),dp(8));
@@ -180,7 +196,7 @@ final class ShowcaseHome {
             }
         });
         buttons.addView(remind,actionPosition());
-        TextView google=action("بحث في جوجل",false);
+        google=action("بحث في جوجل",false);
         google.setOnClickListener(v->search());
         buttons.addView(google,actionPosition());
         openButton=action("افتح المصدر",true);
@@ -196,6 +212,22 @@ final class ShowcaseHome {
         FrameLayout footer=new FrameLayout(activity);
         footer.setBackgroundColor(SakinaArt.INK);
         root.addView(footer,at(0,376,960,164));
+        String[] rows={"سينمانا","★ المفضلة","يُعرض الآن","أكمل المشاهدة","الجديد","المباريات"};
+        for(int k=0;k<rows.length;k++){
+            if(k<5&&!Cinamana.enabled())continue;
+            int pos=k;
+            TextView b=label(rows[k],12,k==0?GOLD:Color.WHITE,true);b.setGravity(Gravity.CENTER);
+            b.setFocusable(true);b.setSingleLine(true);b.setBackground(tileBackground(false));focusBorder(b);
+            b.setOnClickListener(v->{
+                if(pos==0)Cinamana.menu(activity);
+                else if(pos==1)Cinamana.directory(activity,1);
+                else if(pos==2)Cinamana.directory(activity,3);
+                else if(pos==3)Cinamana.browse(activity,"?tv=1&section=resume");
+                else if(pos==4)Cinamana.browse(activity,"?tv=1");
+                else ((MainActivity)activity).cinemaGames();
+            });
+            footer.addView(b,at(20+(5-k)*101,2,96,29));
+        }
         footer.addView(label("مؤخرًا ومقترحات",16,Color.WHITE,true),at(600,1,337,33));
         apps=new LinearLayout(activity);
         apps.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
@@ -248,14 +280,15 @@ final class ShowcaseHome {
             catch(Exception e){Toast.makeText(activity,"تعذر فتح إعدادات الأسرة",0).show();}
             return;
         }
-        if(tab==4 && saved.isEmpty()){Toast.makeText(activity,"احفظ عملًا بزر لاحقًا",0).show();return;}
+        if(tab==4 && saved.stream().noneMatch(CinemaDesk::allowed)){Toast.makeText(activity,"احفظ عملًا بزر لاحقًا",0).show();return;}
         discardNext();filter=tab;fillFeatured();
         paintTabs();selectedIndex=-1;showRandom();
         if(tab==4) {
-            String[] titles=new String[saved.size()];
-            for(int i=0;i<titles.length;i++)titles[i]=saved.get(i).title;
+            List<EntertainmentFeed.Item> visibleSaved=new ArrayList<>(featured);
+            String[] titles=new String[visibleSaved.size()];
+            for(int i=0;i<titles.length;i++)titles[i]=visibleSaved.get(i).title;
             new AlertDialog.Builder(activity).setTitle("قائمتي").setItems(titles,(d,i)->{
-                selectedIndex=i;selected=saved.get(i);render();openButton.requestFocus();
+                selectedIndex=i;selected=visibleSaved.get(i);if(!CinemaDesk.allowed(selected)){select(0);return;}render();openButton.requestFocus();
             }).show();
         }
     }
@@ -270,7 +303,7 @@ final class ShowcaseHome {
         org.json.JSONArray out=new org.json.JSONArray();
         for(EntertainmentFeed.Item item:saved)out.put(item.json());
         prefs.edit().putString("saved",out.toString()).apply();
-        if(filter==4){if(saved.isEmpty())select(0);else{featured.clear();featured.addAll(saved);selectedIndex=-1;showRandom();}}
+        if(filter==4){if(saved.isEmpty())select(0);else{fillFeatured();selectedIndex=-1;showRandom();}}
         else render();
     }
     private void fillFeatured(){
@@ -279,6 +312,7 @@ final class ShowcaseHome {
             if(filter==4 || (!item.expired() && (filter==0 || filter==1&&item.type.startsWith("فيلم")
                 || filter==2&&item.type.startsWith("مسلسل")
                 || filter>=GuideSections.ALL && GuideSections.matches(filter,section(item)))))featured.add(item);
+        CinemaDesk.filter(featured,filter);
     }
     private int section(EntertainmentFeed.Item item){
         return GuideSections.section(item.cinema(),item.start,item.type);
@@ -293,8 +327,8 @@ final class ShowcaseHome {
         if(filter!=4)featured.removeIf(EntertainmentFeed.Item::expired);
         if(featured.isEmpty()){
             selected=null;selectedIndex=-1;
-            title.setText(filter>=GuideSections.ALL?"لا توجد عروض متاحة حاليًا":online?"جارٍ تحديث الترشيحات":"الترشيحات غير متاحة");
-            meta.setText("");summary.setText(online?"هنعرض الأعمال فور وصولها من المنصات.":"ستتجدّد القائمة تلقائيًا عند عودة الإنترنت.");
+            title.setText(CinemaDesk.off()?"سكينة":CinemaDesk.kids()?"اختيارات الأطفال":filter>=GuideSections.ALL?"لا توجد عروض متاحة حاليًا":online?"جارٍ تحديث الترشيحات":"الترشيحات غير متاحة");
+            meta.setText("");summary.setText(CinemaDesk.off()?"":CinemaDesk.kids()?"اختر أعمالًا من لوحة إدارة سينمانا.":online?"هنعرض الأعمال فور وصولها من المنصات.":"ستتجدّد القائمة تلقائيًا عند عودة الإنترنت.");
             buttons.setVisibility(View.INVISIBLE);dots.setVisibility(View.INVISIBLE);
             refreshArtwork();return;
         }
@@ -302,6 +336,7 @@ final class ShowcaseHome {
         selectedIndex=prepared>=0?prepared:pickIndex();
         selected=featured.get(selectedIndex);
         if(filter!=4){
+            bannerNumber++;
             history.remove(selected.key);history.add(selected.key);
             while(history.size()>160)history.remove(0);
             prefs.edit().putString("seenTitles",new org.json.JSONArray(history).toString()).apply();
@@ -310,6 +345,12 @@ final class ShowcaseHome {
     }
     // Picking the next item has no effect on the viewing history until it goes on screen.
     private int pickIndex(){
+        if(filter==0&&selectedIndex>=0&&bannerNumber%4==0&&!CinemaDesk.personal(selected)){
+            List<Integer> mine=new ArrayList<>();
+            for(int k=0;k<featured.size();k++)if(CinemaDesk.personal(featured.get(k)))mine.add(k);
+            if(!mine.isEmpty())return mine.get(random.nextInt(mine.size()));
+        }
+        if(filter!=4&&selectedIndex<0&&featured.get(0).url.startsWith(Cinamana.BASE))return 0;
         long now=System.currentTimeMillis();
         if(filter!=4)featured.sort(java.util.Comparator
             .comparingInt((EntertainmentFeed.Item i)->-i.priority())
@@ -357,7 +398,12 @@ final class ShowcaseHome {
             if(!s.isEmpty()&&!"null".equals(s))line.append("    •    ").append(s);
         meta.setText(line);
         showInfo();
-        openButton.setText(item.action()+"  ▶");
+        cinema.setText(!Cinamana.direct(item).isEmpty()||!Cinamana.match(item).isEmpty()?"شاهد على سينمانا":"بحث سينمانا");
+        boolean managed=item.url.startsWith(Cinamana.BASE);
+        save.setVisibility(CinemaDesk.personal(item)?View.GONE:View.VISIBLE);
+        cinema.setVisibility(!Cinamana.enabled()||managed?View.GONE:View.VISIBLE);
+        google.setVisibility(CinemaDesk.kids()||CinemaDesk.personal(item)?View.GONE:View.VISIBLE);
+        openButton.setText((managed?"شاهد على سينمانا":item.action())+"  ▶");
         save.setText(savedAt()<0?"لاحقًا  ＋":"محفوظ  ✓");
         StringBuilder pages=new StringBuilder();
         for(int i=0;i<Math.min(5,featured.size());i++)pages.append(i==selectedIndex%5?" ━ ":" • ");
@@ -421,7 +467,7 @@ final class ShowcaseHome {
     }
     private void showInfo(){
         if(selected==null){schedule.setText("");advisory.setText("");advisory.setBackground(null);return;}
-        schedule.setText(selected.start>0?ElCinema.timeText(selected.start,selected.end,System.currentTimeMillis()):"✦  اختيار الليلة");
+        schedule.setText(CinemaDesk.personal(selected)?"✦  فيديوهاتي · لم أشاهده بعد":selected.start>0?ElCinema.timeText(selected.start,selected.end,System.currentTimeMillis()):"✦  اختيار الليلة");
         EntertainmentFeed.Info data=current==null?null:current.data;
         String plot=data==null?(selected.start>0?selected.summary:EntertainmentFeed.blurb(selected)):data.plot;
         summary.setText(plot.isEmpty()?(data==null&&online?"جارٍ تجهيز الملخص…":"الملخص غير متاح"):FamilyGuide.brief(plot,124));
@@ -464,8 +510,18 @@ final class ShowcaseHome {
         if(selected==null)showRandom();else refreshArtwork();
         refreshFeeds();
     }
+    void openDesk(){
+        if(phoneDialog!=null)phoneDialog.dismiss();
+        phoneDialog=CinemaDesk.show(activity,this::applyDesk);
+    }
+    private void applyDesk(){
+        if(!visible)return;
+        discardNext();selectedIndex=-1;selected=null;
+        fillFeatured();showRandom();((MainActivity)activity).refreshChannel();
+    }
     private void refreshFeeds(){
         if(!visible || !online)return;
+        CinemaDesk.sync(activity,this::applyDesk);
         EntertainmentFeed.refresh(activity,list->{
             if(activity.isDestroyed())return;
             catalogue.clear();catalogue.addAll(list);
@@ -480,11 +536,12 @@ final class ShowcaseHome {
     }
     void onResume() {
         pausePreloadUntil=0;visible=true;focusPending=true;online=connected();
+        Cinamana.refresh(activity,()->{if(visible){render();((MainActivity)activity).refreshChannel();}});
         refreshApps();info.start();
         catalogue.clear();catalogue.addAll(EntertainmentFeed.cached(activity));
         fillFeatured();
         boolean away=pausedAt>0 && android.os.SystemClock.elapsedRealtime()-pausedAt>=ROTATE_MS;
-        if(selected==null || (filter!=4 && (away || !featured.stream().anyMatch(i->i.key.equals(selected.key)))))showRandom();
+        if(!CinemaDesk.allowed(selected) || (filter!=4 && (away || !featured.stream().anyMatch(i->i.key.equals(selected.key)))))showRandom();
         else refreshArtwork();
         updateBell();
         refreshFeeds();
@@ -505,6 +562,7 @@ final class ShowcaseHome {
     };
 
     void onPause() { handler.removeCallbacks(updateDeadline);pausedAt=android.os.SystemClock.elapsedRealtime(); if(phoneDialog!=null){phoneDialog.dismiss();phoneDialog=null;} info.stop(); visible = false; clearBanners(); EntertainmentFeed.releaseMemory(); handler.removeCallbacks(rotate); }
+    void closePhone(){if(phoneDialog!=null){phoneDialog.dismiss();phoneDialog=null;}}
     void onDestroy() { if(visible)onPause(); }
     void focusFirst() {
         if (firstApp != null && visible && activity.hasWindowFocus()) {
@@ -525,8 +583,8 @@ final class ShowcaseHome {
         new AlertDialog.Builder(activity).setTitle(item.title)
                 .setMessage(meta.getText().toString()+(item.start>0?"\n"+schedule.getText():"")
                         +"\n\n"+text+"\n\n"+guide+"\n\nالمصدر: "+item.source)
-                .setPositiveButton(item.action(), (d, w) -> open(item.url))
-                .setNeutralButton("بحث في جوجل", (d, w) -> search(item.title))
+                .setPositiveButton(CinemaDesk.personal(item)?"شاهد على سينمانا":item.action(), (d, w) -> open(item.url))
+                .setNeutralButton(CinemaDesk.personal(item)||CinemaDesk.kids()?null:"بحث في جوجل", (d, w) -> search(item.title))
                 .setNegativeButton("إغلاق", null).show();
     }
 
@@ -545,6 +603,7 @@ final class ShowcaseHome {
     }
 
     private void open(String url) {
+        if(url!=null&&url.startsWith(Cinamana.BASE)){Cinamana.browse(activity,url);return;}
         if (url == null || !url.startsWith("https://")) return;
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);

@@ -20,9 +20,10 @@ public final class MatchReminder extends BroadcastReceiver {
     }
     static void options(Activity a,SportsSchedule.Game g){
         AlertDialog.Builder d=new AlertDialog.Builder(a).setTitle(g.title()).setMessage((g.follow.isEmpty()?"":"★ "+g.follow+"\n")+g.league+"\n"+java.time.Instant.ofEpochMilli(g.kickoff).atZone(PrayerSchedule.ZONE)
-           .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM · HH:mm",new Locale("ar","EG")))+" بتوقيت الدوحة")
+           .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM · HH:mm",new Locale("ar","EG")))+" بتوقيت الدوحة"+
+            (g.broadcaster.isEmpty()?"\nلم تتأكد القناة الناقلة":"\nالناقل حسب المصدر · "+g.broadcaster))
            .setNegativeButton("رجوع",null).setNeutralButton("التفاصيل",(dialog,i)->{
-              try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(g.url)));}
+              try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(g.url)).setPackage("com.tcl.browser"));}
               catch(Exception e){Toast.makeText(a,"تعذر فتح المصدر",0).show();}
            });
         long due=g.kickoff-900000;
@@ -39,6 +40,8 @@ public final class MatchReminder extends BroadcastReceiver {
             }
             Toast.makeText(a,saved?"تم إلغاء التذكير":"تم ضبط التذكير",0).show();
         });
+        String station=CinaNames.station(g.broadcaster);
+        if(Cinamana.get(station)!=null)d.setNeutralButton("فتح القناة",(dialog,n)->Cinamana.select(a,station));
         d.show();
     }
     static void restore(Context c){

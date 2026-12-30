@@ -105,7 +105,8 @@ final class PhonePanel extends NanoHTTPD {
                 session.parseBody(new HashMap<>());
                 Map<String,String> form=session.getParms();
                 if(!active)throw new Exception();
-                if("channel".equals(form.get("action"))){
+                if("cinema".equals(form.get("action")))Cinamana.fromPhone(app,form);
+                else if("channel".equals(form.get("action"))){
                     String name=form.get("name").trim(),url=form.get("url").trim();
                     Uri parsed=Uri.parse(url);
                     if(name.isEmpty()||name.length()>45||url.length()>1200||!"https".equals(parsed.getScheme())||parsed.getHost()==null)throw new Exception();
@@ -113,7 +114,7 @@ final class PhonePanel extends NanoHTTPD {
                     if(list.length()==0)list.put(new JSONObject().put("name","العربي أخبار").put("url",HomeWidgets.DEFAULT_URL));
                     if(list.length()>=60)throw new Exception();
                     list.put(new JSONObject().put("name",name).put("url",url));
-                    channels.edit().putString("channels",list.toString()).putInt("selected",list.length()-1).apply();
+                    channels.edit().remove("cina").putString("channels",list.toString()).putInt("selected",list.length()-1).apply();
                 }else if("sports".equals(form.get("action"))){
                     Set<String> selected=new HashSet<>();
                     for(String[][] group:FootballFollows.GROUPS)for(String[] row:group)
@@ -127,13 +128,18 @@ final class PhonePanel extends NanoHTTPD {
                     for(int n=0;n<6;n++)if(choices.containsKey(form.get("a"+n)))apps.add(form.get("a"+n));
                     prefs.edit().putString("apps",String.join(",",apps)).putBoolean("plain",form.containsKey("plain")).apply();
                 }else throw new Exception();
-                app.runOnUiThread(()->{if(active)refresh.run();});
+                boolean play="cinema".equals(form.get("action")) && "yes".equals(form.get("play")) && Cinamana.get(form.get("live"))!=null;
+                app.runOnUiThread(()->{
+                    if(!active)return;
+                    refresh.run();
+                    if(play && !app.isFinishing() && !app.isDestroyed())((MainActivity)app).playFromPhone(form.get("live"));
+                });
                 Response ok=newFixedLengthResponse(Response.Status.REDIRECT,"text/plain","");
                 ok.addHeader("Location",key+"?saved=1");return ok;
             }else if(session.getMethod()!=Method.GET)throw new Exception();
             if(session.getParms().containsKey("saved"))message="تم الحفظ على التلفزيون";
         }catch(Exception e){return newFixedLengthResponse(Response.Status.BAD_REQUEST,"text/plain; charset=utf-8","تعذر الحفظ. تحقق من البيانات ثم ارجع وحاول مجددًا.");}
-        StringBuilder html=new StringBuilder("<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>سَكِينَة TV</title><style>body{background:#031f1b;color:white;font:17px/1.6 system-ui;margin:auto;padding:20px;max-width:540px}h1,strong{color:#ffdb93}form{padding:16px;background:#0d352f;border-radius:18px;margin:18px 0}input,select,button{box-sizing:border-box;font:inherit;padding:10px;border:0;border-radius:10px;width:100%;margin:5px 0}button{background:#ffdb93;font-weight:bold}input[type=checkbox]{width:auto;accent-color:#f6cc80}details{background:#092a25;border-radius:12px;padding:12px;margin-bottom:10px}summary{cursor:pointer;color:#ffdb93;font-weight:bold}details label{display:block;padding:8px 0;border-bottom:1px solid #18433c}small{display:block;color:#c4d9d4}</style><h1>سَكِينَة TV</h1><strong>"+message+"</strong>"+sportsForm()+"<form method=post><h3>ترتيب المقترحات بعد التطبيقات الأخيرة</h3><input type=hidden name=action value=apps>");
+        StringBuilder html=new StringBuilder("<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>سَكِينَة TV</title><style>body{background:#031f1b;color:white;font:17px/1.6 system-ui;margin:auto;padding:20px;max-width:540px}h1,strong{color:#ffdb93}form{padding:16px;background:#0d352f;border-radius:18px;margin:18px 0}input,select,button{box-sizing:border-box;font:inherit;padding:10px;border:0;border-radius:10px;width:100%;margin:5px 0}button{background:#ffdb93;font-weight:bold}input[type=checkbox]{width:auto;accent-color:#f6cc80}details{background:#092a25;border-radius:12px;padding:12px;margin-bottom:10px}summary{cursor:pointer;color:#ffdb93;font-weight:bold}details label{display:block;padding:8px 0;border-bottom:1px solid #18433c}small{display:block;color:#c4d9d4}</style><h1>سَكِينَة TV</h1><strong>"+message+"</strong>"+Cinamana.phone(app)+sportsForm()+"<form method=post><h3>ترتيب المقترحات بعد التطبيقات الأخيرة</h3><input type=hidden name=action value=apps>");
         String[] prior=prefs.getString("apps","").split(",");
         for(int i=0;i<6;i++){
             html.append("<select name=a"+i+"><option value=''>تلقائي</option>");

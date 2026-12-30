@@ -2,7 +2,25 @@
 
 واجهة عربية لأجهزة Android TV وGoogle TV مصممة للريموت. تجمع إذاعة القرآن ومواعيد الصلاة وكرة القدم ودليل العروض في شاشة واحدة.
 
-[تنزيل حزمة ويندوز](https://github.com/SaidFathi/Sakina-TV/releases/download/v1.0.0/Sakina-TV-v1.0.0.zip) · [الإصدارات](https://github.com/SaidFathi/Sakina-TV/releases) · [برومبت التثبيت بالذكاء الاصطناعي](AI-INSTALL.md) · [المساهمة](CONTRIBUTING.md)
+[تنزيل حزمة ويندوز](https://github.com/SaidFathi/Sakina-TV/releases/download/v2.13.0/Sakina-TV-v2.13.0.zip) · [الإصدارات](https://github.com/SaidFathi/Sakina-TV/releases) · [برومبت التثبيت بالذكاء الاصطناعي](AI-INSTALL.md) · [المساهمة](CONTRIBUTING.md)
+
+## الجديد في 2.13.0
+
+تضم النسخة شريط التطبيقات الأخيرة المسجَّلة محليًا، معلومات القنوات الناقلة عند توافرها، وتكاملًا اختياريًا مع خادم سينمانا الخاص بصاحب الجهاز. تتضمن الحزمة المشغّل المحدّث وملحق القفل الاختياري السابق دون تغيير. التحديث من الإصدار العام 1.0.0 يحافظ على بياناته. النسخة المنزلية المخصّصة ذات معرّف مختلف ليست هدفًا لهذا المثبّت.
+
+### ربط سينمانا اختياريًا
+
+يعمل سكينة دون خادم. لا تحتوي النسخة العامة على عنوان خادم أو حساب جاهز. لمن يدير خادم سينمانا متوافقًا ويريد القنوات والمكتبة وبنر فيديوهاتي، جهّز محليًا ملف `cinema-origin.once` بنص ASCII فيه أصل موقعك فقط مثل `https://cinema.example.org:8443/` دون مسار أو كلمة مرور. للمكتبة الخاصة وQR الإدارة يلزم أيضًا ملف `cinema-pair.once` من مسؤول خادمك يحوي مفتاح الجهاز من 64 خانة سداسية صغيرة بلا سطر إضافي. احتفظ به سرًا. لا ترفعه إلى GitHub. نفّذ من المجلد الموجود به الملفان بعد التثبيت، مع استبدال TV بعنوان الجهاز ومنفذه.
+
+```cmd
+adb -s TV shell am force-stop io.github.saidfathi.sakina
+adb -s TV shell mkdir -p /sdcard/Android/data/io.github.saidfathi.sakina/files
+adb -s TV push cinema-origin.once /sdcard/Android/data/io.github.saidfathi.sakina/files/
+adb -s TV push cinema-pair.once /sdcard/Android/data/io.github.saidfathi.sakina/files/
+adb -s TV shell am start -W -n io.github.saidfathi.sakina/com.gathin.tvhome.MainActivity
+```
+
+تقرأ الواجهة ملفات الربط مرة واحدة وتنقلها لتخزين التطبيق الخاص. لا تستعمل خادمًا لا تثق به. عناوين «فيديوهاتي» المفعّل لها الظهور قد تظهر لكل من يشاهد الرئيسية. تصنيفات القنوات ومجموعات M3U المستوردة متاحة من «سينمانا» ثم «دليل القنوات المصوّر» على خادم يدعمها.
 
 ## ما الذي يمكنك متابعته؟
 
@@ -18,7 +36,7 @@
 
 1. نزّل [Android SDK Platform Tools لويندوز](https://developer.android.com/tools/releases/platform-tools) وفك ضغطه وأضف مجلد platform-tools إلى PATH، أو استخدم نسخة Android Studio في المسار الافتراضي. تأكد بالأمر `adb version`.
 2. على تلفزيون تملكه فعّل خيارات المطور والتصحيح عبر الشبكة. استخدم عنوان التلفزيون ومنفذ الاتصال المعروض. إذا طلب اقترانًا، نفذ `adb pair TV_IP:PAIR_PORT` وأدخل رمز الاقتران محليًا. قد يختلف منفذ الاقتران عن منفذ الاتصال.
-3. فك ضغط [حزمة الإصدار](https://github.com/SaidFathi/Sakina-TV/releases/download/v1.0.0/Sakina-TV-v1.0.0.zip) في مجلد جديد. افتح CMD داخله ونفذ الأمر التالي، ثم أدخل العنوان عند الطلب. وافق على رسالة التصحيح على التلفزيون.
+3. فك ضغط [حزمة الإصدار](https://github.com/SaidFathi/Sakina-TV/releases/download/v2.13.0/Sakina-TV-v2.13.0.zip) في مجلد جديد. افتح CMD داخله ونفذ الأمر التالي، ثم أدخل العنوان عند الطلب. وافق على رسالة التصحيح على التلفزيون.
 
 ```cmd
 install.cmd
@@ -31,7 +49,7 @@ install.cmd TV_IP:PORT
 install.cmd TV_IP:PORT lock
 ```
 
-يتحقق الملف من SHA-256 قبل التثبيت ويستهدف الجهاز المحدد وحده. يمكنك اختبار الملفات دون الاتصال بالتلفزيون عبر `install.cmd verify lock`. ملفات المصدر وحدها لا تحتوي على ملفات APK. [بصمات الملفات](https://github.com/SaidFathi/Sakina-TV/releases/download/v1.0.0/SHA256SUMS.txt).
+يتحقق الملف من SHA-256 قبل التثبيت ويستهدف الجهاز المحدد وحده. يمكنك اختبار الملفات دون الاتصال بالتلفزيون عبر `install.cmd verify lock`. ملفات المصدر وحدها لا تحتوي على ملفات APK. [بصمات الملفات](https://github.com/SaidFathi/Sakina-TV/releases/download/v2.13.0/SHA256SUMS.txt).
 
 ### تثبيت يدوي بدون السكربت
 
@@ -63,7 +81,7 @@ adb -s TV_IP:PORT shell am start -W -n io.github.saidfathi.sakina/com.gathin.tvh
 ./launcher/gradlew -p pin-lock testReleaseUnitTest assembleRelease
 ```
 
-تجد المخرجات في `launcher/app/build/outputs/apk/release/app-release.apk` و`pin-lock/app/build/outputs/apk/release/app-release.apk`. يستخدم البناء المحلي مفتاح المطور الافتراضي. تحتاج الإصدارات الرسمية إلى مفتاح خاص منفصل. لن يقبل المثبت المخصص لإصدار 1.0.0 ملفات بناء محلية، استخدم التثبيت اليدوي.
+تجد المخرجات في `launcher/app/build/outputs/apk/release/app-release.apk` و`pin-lock/app/build/outputs/apk/release/app-release.apk`. يستخدم البناء المحلي مفتاح المطور الافتراضي. تحتاج الإصدارات الرسمية إلى مفتاح خاص منفصل. لن يقبل المثبت المخصص لإصدار 2.13.0 ملفات بناء محلية، استخدم التثبيت اليدوي.
 
 ### الخصوصية ومصادر البيانات
 

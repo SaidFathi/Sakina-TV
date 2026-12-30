@@ -37,7 +37,7 @@ final class SportsSchedule {
 
     static final class Game {
         final String league, home, away, url;
-        String homeLogo="",awayLogo="",follow="";
+        String homeLogo="",awayLogo="",follow="",broadcaster="";
         final long kickoff;
         final int importance;
         Game(String league, String home, String away, String url, long kickoff, int importance) {
@@ -224,6 +224,15 @@ final class SportsSchedule {
         result.put("strTimestamp", event.optString("date"));
         result.put("strStatus", "post".equals(state) ? "FT" : "");
         result.put("importance", rank);
+        JSONArray broadcasts=contest.optJSONArray("geoBroadcasts");
+        if(broadcasts!=null)for(int k=0;k<broadcasts.length();k++){
+            JSONObject b=broadcasts.optJSONObject(k);
+            if(b==null||b.optJSONObject("media")==null)continue;
+            JSONObject region=b.optJSONObject("region");
+            if(region!=null && !"qa".equalsIgnoreCase(region.optString("iso")))continue;
+            String name=b.optJSONObject("media").optString("shortName","");
+            if(!name.isEmpty()){result.put("station",name);break;}
+        }
         result.put("event_url", "https://www.espn.com/soccer/match/_/gameId/" + id);
         return result;
     }
@@ -325,6 +334,8 @@ final class SportsSchedule {
                 if(score<=0 && reason.isEmpty())continue;
                 Game game=new Game(league,home,away,e.optString("event_url",""),kickoff,score+(reason.isEmpty()?0:300));
                 game.follow=reason;
+                game.broadcaster=e.optString("station",e.optString("strTVStation",""));
+                if("null".equals(game.broadcaster))game.broadcaster="";
                 game.homeLogo=e.optString("homeLogo","");
                 game.awayLogo=e.optString("awayLogo","");
                 games.add(game);
